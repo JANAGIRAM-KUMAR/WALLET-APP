@@ -1,0 +1,16 @@
+# Service gives Pods a single stable DNS name and load-balances traffic across ready Pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: wallet-api-service
+  labels:
+    app: wallet-api
+spec:
+  type: ClusterIP
+  selector:
+    app: wallet-api
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: http

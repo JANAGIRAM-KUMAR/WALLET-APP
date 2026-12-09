@@ -1,0 +1,22 @@
+# Ingress configures the Nginx Ingress Controller to route external /api traffic to the Service.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: wallet-api-ingress
+  labels:
+    app: wallet-api
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "15"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "30"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: wallet-api-service
+                port:
+                  number: 80

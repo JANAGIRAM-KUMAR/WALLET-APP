@@ -1,0 +1,10 @@
+# ConfigMap stores non-sensitive runtime configuration injected into Pods as env vars.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wallet-api-config
+  labels:
+    app: wallet-api
+data:
+  PORT: "5001"
+  NODE_ENV: "production"
