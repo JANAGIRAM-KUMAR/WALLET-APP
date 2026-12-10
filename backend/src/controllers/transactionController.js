@@ -113,11 +113,17 @@ export async function createTransaction(req, res) {
             return res.status(400).json({ message: error });
         }
 
-        const transaction = await sql`
-        INSERT INTO transactions(user_id, title, amount, category)
-        VALUES(${userId},${data.title},${data.amount},${data.category})
-        RETURNING *
-        `;
+        const transaction = data.created_at
+            ? await sql`
+                INSERT INTO transactions(user_id, title, amount, category, created_at)
+                VALUES(${userId},${data.title},${data.amount},${data.category},${data.created_at}::date)
+                RETURNING *
+            `
+            : await sql`
+                INSERT INTO transactions(user_id, title, amount, category)
+                VALUES(${userId},${data.title},${data.amount},${data.category})
+                RETURNING *
+            `;
         res.status(201).json(transaction[0]);
     } catch (error) {
         console.log("Error in creating the transaction",error);
@@ -142,7 +148,11 @@ export async function updateTransaction(req, res) {
 
         const result = await sql`
             UPDATE transactions
-            SET title = ${data.title}, amount = ${data.amount}, category = ${data.category}
+            SET
+                title = ${data.title},
+                amount = ${data.amount},
+                category = ${data.category},
+                created_at = COALESCE(${data.created_at || null}::date, created_at)
             WHERE id = ${id} AND user_id = ${userId}
             RETURNING *
         `;

@@ -1,11 +1,34 @@
 const MAX_FIELD_LENGTH = 255;
 const MAX_AMOUNT = 99_999_999.99;
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MONTH_RE = /^(\d{4})-(\d{2})$/;
+
+function isValidCalendarDate(year, month, day) {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+function parseIsoDate(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const normalized = /^\d{4}-\d{2}-\d{2}T/.test(trimmed) ? trimmed.slice(0, 10) : trimmed;
+  const match = ISO_DATE_RE.exec(normalized);
+  if (!match || !isValidCalendarDate(Number(match[1]), Number(match[2]), Number(match[3]))) {
+    return undefined;
+  }
+  return normalized;
+}
 
 /**
  * Validate and normalize transaction create/update payload.
  */
 export function parseTransactionPayload(body, { requireUserId = true } = {}) {
-  const { user_id, title, amount, category } = body || {};
+  const { user_id, title, amount, category, created_at } = body || {};
   const trimmedTitle = typeof title === "string" ? title.trim() : "";
   const trimmedCategory = typeof category === "string" ? category.trim() : "";
   const parsedAmount = Number(amount);
@@ -29,12 +52,21 @@ export function parseTransactionPayload(body, { requireUserId = true } = {}) {
     return { error: `Amount must not exceed ${MAX_AMOUNT.toFixed(2)}` };
   }
 
+  let parsedDate = null;
+  if (created_at !== undefined && created_at !== null && String(created_at).trim() !== "") {
+    parsedDate = parseIsoDate(String(created_at));
+    if (parsedDate === undefined) {
+      return { error: "Invalid transaction date. Expected YYYY-MM-DD." };
+    }
+  }
+
   return {
     data: {
       ...(user_id ? { user_id } : {}),
       title: trimmedTitle,
       amount: Number(parsedAmount.toFixed(2)),
       category: trimmedCategory,
+      ...(parsedDate ? { created_at: parsedDate } : {}),
     },
   };
 }
@@ -44,18 +76,6 @@ export function parseTransactionPayload(body, { requireUserId = true } = {}) {
  */
 export function isValidTransactionId(id) {
   return typeof id === "string" && /^\d+$/.test(id);
-}
-
-const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const MONTH_RE = /^(\d{4})-(\d{2})$/;
-
-function isValidCalendarDate(year, month, day) {
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
 }
 
 /**

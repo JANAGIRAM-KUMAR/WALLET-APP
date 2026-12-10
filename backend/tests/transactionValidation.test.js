@@ -147,6 +147,25 @@ test("parseTransactionPayload rejects overly long fields and database-overflow a
       category: "Income",
     }).error
   );
+  assert.equal(
+    parseTransactionPayload({
+      user_id: "user_123",
+      title: "Rent",
+      amount: -12000,
+      category: "Bills",
+      created_at: "2026-11-28",
+    }).data.created_at,
+    "2026-11-28"
+  );
+  assert.ok(
+    parseTransactionPayload({
+      user_id: "user_123",
+      title: "Rent",
+      amount: -12000,
+      category: "Bills",
+      created_at: "2026-02-30",
+    }).error
+  );
 });
 
 test("decodeClerkFrontendApi validates pk_test and pk_live keys", () => {
