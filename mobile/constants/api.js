@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
-const PRODUCTION_FALLBACK_URL = "https://wallet-api-09qu.onrender.com/api";
+const PRODUCTION_FALLBACK_URL = "https://wallet-app-x8zf.onrender.com/api";
 
 function resolveApiUrl() {
   const configured = process.env.EXPO_PUBLIC_API_URL;
