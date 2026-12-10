@@ -28,6 +28,7 @@ export async function initDB() {
             category VARCHAR(255) NOT NULL,
             created_at DATE NOT NULL DEFAULT CURRENT_DATE
         )`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_transactions_user_created ON transactions (user_id, created_at DESC, id DESC)`;
     console.log("Database Initialized Successfully");
   } catch (error) {
     console.log("Error Initializing DB:", error);
