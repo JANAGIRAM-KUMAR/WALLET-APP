@@ -256,19 +256,34 @@ export const StatementModal = ({
                   <View style={styles.statementStatsRow}>
                     <View style={styles.statementStatCol}>
                       <Text style={styles.statementStatLabel}>Income</Text>
-                      <Text style={[styles.statementStatVal, { color: colors.income }]}>
+                      <Text
+                        style={[styles.statementStatVal, { color: colors.income }]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
+                      >
                         +{formatINR(preview.summary.income)}
                       </Text>
                     </View>
                     <View style={styles.statementStatCol}>
                       <Text style={styles.statementStatLabel}>Expenses</Text>
-                      <Text style={[styles.statementStatVal, { color: colors.expense }]}>
+                      <Text
+                        style={[styles.statementStatVal, { color: colors.expense }]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
+                      >
                         -{formatINR(Math.abs(preview.summary.expenses))}
                       </Text>
                     </View>
                     <View style={styles.statementStatCol}>
                       <Text style={styles.statementStatLabel}>Net</Text>
-                      <Text style={[styles.statementStatVal, { color: colors.text }]}>
+                      <Text
+                        style={[styles.statementStatVal, { color: colors.text }]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
+                      >
                         {formatINR(preview.summary.balance)}
                       </Text>
                     </View>

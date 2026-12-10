@@ -47,6 +47,7 @@ export const TransactionItem = ({ item, onEdit, onDelete, isDeleting = false }) 
         <View style={styles.transactionRight}>
           <Text
             style={[styles.transactionAmount, { color: isIncome ? colors.income : colors.expense }]}
+            numberOfLines={1}
           >
             {isIncome ? "+" : "-"}{formatINR(Math.abs(numericAmount))}
           </Text>

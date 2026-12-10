@@ -22,6 +22,7 @@ import { NoTransactionsFound } from "../../components/NoTransactionFound";
 import { ThemeToggleButton } from "../../components/ThemeToggleButton";
 import { StatementModal } from "../../components/StatementModal";
 import { confirmAction, triggerHaptic } from "../../lib/utils";
+import { extractTransactionDate } from "../../lib/statement";
 
 export default function Page() {
   const { user } = useUser();
@@ -64,6 +65,7 @@ export default function Page() {
         title: item.title,
         amount: String(item.amount),
         category: item.category,
+        created_at: extractTransactionDate(item.created_at),
       },
     });
   };

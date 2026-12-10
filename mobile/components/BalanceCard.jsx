@@ -14,18 +14,35 @@ export const BalanceCard = ({ summary }) => {
   return (
     <View style={styles.balanceCard}>
       <Text style={styles.balanceTitle}>Total Balance</Text>
-      <Text style={styles.balanceAmount}>{formatINR(balance)}</Text>
+      <Text
+        style={styles.balanceAmount}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+      >
+        {formatINR(balance)}
+      </Text>
       <View style={styles.balanceStats}>
         <View style={styles.balanceStatItem}>
           <Text style={styles.balanceStatLabel}>Income</Text>
-          <Text style={[styles.balanceStatAmount, { color: colors.income }]}>
+          <Text
+            style={[styles.balanceStatAmount, { color: colors.income }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+          >
             +{formatINR(income)}
           </Text>
         </View>
-        <View style={[styles.balanceStatItem, styles.statDivider]} />
+        <View style={styles.statDivider} />
         <View style={styles.balanceStatItem}>
           <Text style={styles.balanceStatLabel}>Expenses</Text>
-          <Text style={[styles.balanceStatAmount, { color: colors.expense }]}>
+          <Text
+            style={[styles.balanceStatAmount, { color: colors.expense }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+          >
             -{formatINR(expenses)}
           </Text>
         </View>

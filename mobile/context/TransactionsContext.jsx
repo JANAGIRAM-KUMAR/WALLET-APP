@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { API_URL } from "../constants/api.js";
+import { extractTransactionDate, toIsoDateString } from "../lib/statement.js";
 import { parseSafeAmount, showAlert, triggerHaptic } from "../lib/utils.js";
 
 const INITIAL_SUMMARY = {
@@ -39,6 +40,19 @@ function normalizeSummary(data) {
     income: parseSafeAmount(data?.income),
     expenses: parseSafeAmount(data?.expenses),
   };
+}
+
+function sortTransactionsByDateDesc(list) {
+  return [...list].sort((a, b) => {
+    const dateCmp = extractTransactionDate(b?.created_at).localeCompare(
+      extractTransactionDate(a?.created_at)
+    );
+    if (dateCmp !== 0) return dateCmp;
+    const aOpt = String(a?.id || "").startsWith("optimistic-");
+    const bOpt = String(b?.id || "").startsWith("optimistic-");
+    if (aOpt !== bOpt) return bOpt ? 1 : -1;
+    return Number(b?.id || 0) - Number(a?.id || 0);
+  });
 }
 
 /**
@@ -159,10 +173,11 @@ export function TransactionsProvider({ userId, getToken, children }) {
   );
 
   const createTransaction = useCallback(
-    ({ title, amount, category }) => {
+    ({ title, amount, category, created_at }) => {
       if (!userId) return;
 
       const numericAmount = parseSafeAmount(amount);
+      const txDate = created_at || toIsoDateString(new Date());
       const optimisticId = `optimistic-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const optimisticItem = {
         id: optimisticId,
@@ -170,13 +185,13 @@ export function TransactionsProvider({ userId, getToken, children }) {
         title,
         amount: numericAmount.toFixed(2),
         category,
-        created_at: new Date().toISOString(),
+        created_at: txDate,
       };
 
       // Update UI immediately (< 1ms) so navigation back to Home shows the new item at once
       pendingMutationsRef.current += 1;
       setError(null);
-      setTransactions((prev) => [optimisticItem, ...prev]);
+      setTransactions((prev) => sortTransactionsByDateDesc([optimisticItem, ...prev]));
       setSummary((prev) => adjustSummary(prev, 0, numericAmount));
       setIsSyncing(true);
 
@@ -189,6 +204,7 @@ export function TransactionsProvider({ userId, getToken, children }) {
           title,
           amount: numericAmount,
           category,
+          created_at: txDate,
         }),
       })
         .then(async (response) => {
@@ -197,7 +213,9 @@ export function TransactionsProvider({ userId, getToken, children }) {
             throw new Error(data.message || data.error || "Failed to save transaction");
           }
           setTransactions((prev) =>
-            prev.map((item) => (item.id === optimisticId ? data : item))
+            sortTransactionsByDateDesc(
+              prev.map((item) => (item.id === optimisticId ? data : item))
+            )
           );
         })
         .catch((err) => {
@@ -223,7 +241,7 @@ export function TransactionsProvider({ userId, getToken, children }) {
   );
 
   const updateTransaction = useCallback(
-    ({ id, title, amount, category }) => {
+    ({ id, title, amount, category, created_at }) => {
       if (!userId || !id || String(id).startsWith("optimistic-")) return;
 
       const previousItem = transactionsRef.current.find((item) => String(item.id) === String(id));
@@ -234,10 +252,18 @@ export function TransactionsProvider({ userId, getToken, children }) {
       pendingMutationsRef.current += 1;
       setError(null);
       setTransactions((prev) =>
-        prev.map((item) =>
-          String(item.id) === String(id)
-            ? { ...item, title, amount: numericAmount.toFixed(2), category }
-            : item
+        sortTransactionsByDateDesc(
+          prev.map((item) =>
+            String(item.id) === String(id)
+              ? {
+                  ...item,
+                  title,
+                  amount: numericAmount.toFixed(2),
+                  category,
+                  ...(created_at ? { created_at } : {}),
+                }
+              : item
+          )
         )
       );
       setSummary((prev) => adjustSummary(prev, previousAmount, numericAmount));
@@ -251,6 +277,7 @@ export function TransactionsProvider({ userId, getToken, children }) {
           title,
           amount: numericAmount,
           category,
+          ...(created_at ? { created_at } : {}),
         }),
       })
         .then(async (response) => {
@@ -259,7 +286,9 @@ export function TransactionsProvider({ userId, getToken, children }) {
             throw new Error(data.message || data.error || "Failed to update transaction");
           }
           setTransactions((prev) =>
-            prev.map((item) => (String(item.id) === String(id) ? data : item))
+            sortTransactionsByDateDesc(
+              prev.map((item) => (String(item.id) === String(id) ? data : item))
+            )
           );
         })
         .catch((err) => {

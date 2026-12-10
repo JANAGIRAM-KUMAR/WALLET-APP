@@ -31,7 +31,11 @@ export function isValidEmail(email) {
  */
 export function formatDate(dateString) {
   if (!dateString) return "";
-  const date = new Date(dateString);
+  const str = String(dateString).trim();
+  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/.exec(str);
+  const date = dateOnlyMatch
+    ? new Date(Number(dateOnlyMatch[1]), Number(dateOnlyMatch[2]) - 1, Number(dateOnlyMatch[3]))
+    : new Date(str);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString("en-IN", {
     year: "numeric",

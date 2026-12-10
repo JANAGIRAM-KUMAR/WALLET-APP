@@ -184,6 +184,90 @@ export const createCreateStyles = (COLORS = DEFAULT_COLORS) =>
       fontSize: 16,
       fontWeight: "600",
     },
+    dateSection: {
+      marginBottom: 20,
+    },
+    dateHeaderRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 8,
+    },
+    dateLabelRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    dateLabel: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: COLORS.text,
+    },
+    datePreviewText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: COLORS.primary,
+    },
+    dateQuickRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    datePresetChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: COLORS.border,
+      backgroundColor: COLORS.surface || COLORS.white,
+    },
+    datePresetChipActive: {
+      backgroundColor: COLORS.primary,
+      borderColor: COLORS.primary,
+    },
+    datePresetChipText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: COLORS.text,
+    },
+    datePresetChipTextActive: {
+      color: COLORS.white,
+    },
+    datePickerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginTop: 8,
+    },
+    dateStepButton: {
+      width: 40,
+      height: 44,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: COLORS.border,
+      backgroundColor: COLORS.surface || COLORS.white,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    dateInputBox: {
+      flex: 1,
+      height: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: COLORS.border,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      backgroundColor: COLORS.surface || COLORS.white,
+      gap: 8,
+    },
+    dateTextInput: {
+      flex: 1,
+      fontSize: 15,
+      fontWeight: "500",
+      color: COLORS.text,
+      fontVariant: ["tabular-nums"],
+    },
   });
 
 export const styles = createCreateStyles(DEFAULT_COLORS);

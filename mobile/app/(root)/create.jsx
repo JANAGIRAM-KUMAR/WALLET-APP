@@ -14,7 +14,8 @@ import { createCreateStyles } from "../../assets/styles/create.styles";
 import { useTheme } from "../../context/ThemeContext";
 import { Ionicons } from "@expo/vector-icons";
 import { useTransactions } from "../../hooks/useTransactions";
-import { confirmAction, showAlert, triggerHaptic } from "../../lib/utils";
+import { confirmAction, formatDate, showAlert, triggerHaptic } from "../../lib/utils";
+import { extractTransactionDate, isValidIsoDate, toIsoDateString } from "../../lib/statement";
 
 const CATEGORIES = [
   { id: "food", name: "Food & Drinks", icon: "fast-food" },
@@ -39,6 +40,16 @@ const CreateScreen = () => {
   const initialNumericAmount = params?.amount ? parseFloat(String(params.amount)) : NaN;
   const hasValidInitialAmount = Number.isFinite(initialNumericAmount) && initialNumericAmount !== 0;
 
+  const todayStr = useMemo(() => toIsoDateString(new Date()), []);
+  const yesterdayStr = useMemo(() => {
+    const dt = new Date();
+    dt.setDate(dt.getDate() - 1);
+    return toIsoDateString(dt);
+  }, []);
+  const initialDate = params?.created_at
+    ? extractTransactionDate(String(params.created_at)) || todayStr
+    : todayStr;
+
   const [title, setTitle] = useState(params?.title ? String(params.title) : "");
   const [amount, setAmount] = useState(
     hasValidInitialAmount ? String(Math.abs(initialNumericAmount)) : ""
@@ -49,6 +60,7 @@ const CreateScreen = () => {
   const [isExpense, setIsExpense] = useState(
     hasValidInitialAmount ? initialNumericAmount < 0 : true
   );
+  const [transactionDate, setTransactionDate] = useState(initialDate);
 
   const navigateBack = () => {
     if (router.canGoBack()) {
@@ -74,6 +86,14 @@ const CreateScreen = () => {
     } else if (expenseSelected && selectedCategory === "Income") {
       setSelectedCategory("Food & Drinks");
     }
+  };
+
+  const shiftTransactionDate = (deltaDays) => {
+    triggerHaptic("light");
+    const base = isValidIsoDate(transactionDate) ? transactionDate : todayStr;
+    const [y, m, d] = base.split("-").map(Number);
+    const shifted = new Date(y, m - 1, d + deltaDays);
+    setTransactionDate(toIsoDateString(shifted));
   };
 
   const handleSave = () => {
@@ -103,6 +123,12 @@ const CreateScreen = () => {
       showAlert("Error", "Please select a category");
       return;
     }
+    const trimmedDate = transactionDate.trim();
+    if (!isValidIsoDate(trimmedDate)) {
+      triggerHaptic("error");
+      showAlert("Error", "Please enter a valid date as YYYY-MM-DD");
+      return;
+    }
 
     const formattedAmount = isExpense ? -Math.abs(parsedAmount) : Math.abs(parsedAmount);
     if (isEditMode) {
@@ -111,12 +137,14 @@ const CreateScreen = () => {
         title: title.trim(),
         amount: formattedAmount,
         category: selectedCategory,
+        created_at: trimmedDate,
       });
     } else {
       createTransaction({
         title: title.trim(),
         amount: formattedAmount,
         category: selectedCategory,
+        created_at: trimmedDate,
       });
     }
     triggerHaptic("success");
@@ -227,6 +255,98 @@ const CreateScreen = () => {
               returnKeyType="done"
               onSubmitEditing={handleSave}
             />
+          </View>
+
+          {/* DATE SELECTOR */}
+          <View style={styles.dateSection}>
+            <View style={styles.dateHeaderRow}>
+              <View style={styles.dateLabelRow}>
+                <Ionicons name="calendar-outline" size={16} color={colors.text} />
+                <Text style={styles.dateLabel}>Date</Text>
+              </View>
+              <Text
+                style={[
+                  styles.datePreviewText,
+                  !isValidIsoDate(transactionDate) && { color: colors.expense },
+                ]}
+              >
+                {isValidIsoDate(transactionDate)
+                  ? formatDate(`${transactionDate}T00:00:00`)
+                  : "Use YYYY-MM-DD"}
+              </Text>
+            </View>
+
+            <View style={styles.dateQuickRow}>
+              <TouchableOpacity
+                style={[
+                  styles.datePresetChip,
+                  transactionDate === todayStr && styles.datePresetChipActive,
+                ]}
+                onPress={() => {
+                  triggerHaptic("light");
+                  setTransactionDate(todayStr);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.datePresetChipText,
+                    transactionDate === todayStr && styles.datePresetChipTextActive,
+                  ]}
+                >
+                  Today
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.datePresetChip,
+                  transactionDate === yesterdayStr && styles.datePresetChipActive,
+                ]}
+                onPress={() => {
+                  triggerHaptic("light");
+                  setTransactionDate(yesterdayStr);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.datePresetChipText,
+                    transactionDate === yesterdayStr && styles.datePresetChipTextActive,
+                  ]}
+                >
+                  Yesterday
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.datePickerRow}>
+              <TouchableOpacity
+                style={styles.dateStepButton}
+                onPress={() => shiftTransactionDate(-1)}
+                accessibilityLabel="Previous day"
+              >
+                <Ionicons name="chevron-back" size={18} color={colors.text} />
+              </TouchableOpacity>
+
+              <View style={styles.dateInputBox}>
+                <TextInput
+                  style={styles.dateTextInput}
+                  value={transactionDate}
+                  onChangeText={setTransactionDate}
+                  placeholder="YYYY-MM-DD"
+                  placeholderTextColor={colors.textLight}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  maxLength={10}
+                />
+              </View>
+
+              <TouchableOpacity
+                style={styles.dateStepButton}
+                onPress={() => shiftTransactionDate(1)}
+                accessibilityLabel="Next day"
+              >
+                <Ionicons name="chevron-forward" size={18} color={colors.text} />
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* CATEGORY */}

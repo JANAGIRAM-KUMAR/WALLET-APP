@@ -118,18 +118,22 @@ export const createHomeStyles = (COLORS = DEFAULT_COLORS) =>
       fontWeight: "bold",
       color: COLORS.text,
       marginBottom: 20,
+      fontVariant: ["tabular-nums"],
     },
     balanceStats: {
       flexDirection: "row",
-      justifyContent: "space-between",
+      alignItems: "center",
     },
     balanceStatItem: {
       flex: 1,
+      minWidth: 0,
       alignItems: "center",
+      paddingHorizontal: 8,
     },
     statDivider: {
-      borderRightWidth: 1,
-      borderColor: COLORS.border,
+      width: 1,
+      alignSelf: "stretch",
+      backgroundColor: COLORS.border,
     },
     balanceStatLabel: {
       fontSize: 14,
@@ -139,6 +143,8 @@ export const createHomeStyles = (COLORS = DEFAULT_COLORS) =>
     balanceStatAmount: {
       fontSize: 18,
       fontWeight: "600",
+      textAlign: "center",
+      fontVariant: ["tabular-nums"],
     },
     sectionTitle: {
       fontSize: 18,
@@ -185,6 +191,7 @@ export const createHomeStyles = (COLORS = DEFAULT_COLORS) =>
       flexDirection: "row",
       padding: 15,
       alignItems: "center",
+      gap: 10,
     },
     categoryIconContainer: {
       width: 40,
@@ -193,10 +200,10 @@ export const createHomeStyles = (COLORS = DEFAULT_COLORS) =>
       backgroundColor: COLORS.surfaceMuted || "#F5F5F5",
       justifyContent: "center",
       alignItems: "center",
-      marginRight: 12,
     },
     transactionLeft: {
       flex: 1,
+      minWidth: 0,
     },
     transactionTitle: {
       fontSize: 16,
@@ -209,12 +216,14 @@ export const createHomeStyles = (COLORS = DEFAULT_COLORS) =>
       color: COLORS.textLight,
     },
     transactionRight: {
+      flexShrink: 0,
       alignItems: "flex-end",
     },
     transactionAmount: {
       fontSize: 16,
       fontWeight: "600",
       marginBottom: 4,
+      fontVariant: ["tabular-nums"],
     },
     transactionDate: {
       fontSize: 12,
@@ -484,6 +493,7 @@ export const createHomeStyles = (COLORS = DEFAULT_COLORS) =>
     statementStatVal: {
       fontSize: 14,
       fontWeight: "700",
+      fontVariant: ["tabular-nums"],
     },
     statementActionsRow: {
       flexDirection: "row",
