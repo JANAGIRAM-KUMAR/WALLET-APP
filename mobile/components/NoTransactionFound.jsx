@@ -1,18 +1,21 @@
+import { useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { Text, TouchableOpacity, View } from "react-native";
-import { styles } from "../assets/styles/home.styles";
-import { COLORS } from "../constants/colors";
+import { createHomeStyles } from "../assets/styles/home.styles";
+import { useTheme } from "../context/ThemeContext";
 import { useRouter } from "expo-router";
 
 export const NoTransactionsFound = () => {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createHomeStyles(colors), [colors]);
 
   return (
     <View style={styles.emptyState}>
       <Ionicons
         name="receipt-outline"
         size={60}
-        color={COLORS.textLight}
+        color={colors.textLight}
         style={styles.emptyStateIcon}
       />
       <Text style={styles.emptyStateTitle}>No transactions yet</Text>
@@ -20,7 +23,7 @@ export const NoTransactionsFound = () => {
         Start tracking your finances by adding your first transaction
       </Text>
       <TouchableOpacity style={styles.emptyStateButton} onPress={() => router.push("/create")}>
-        <Ionicons name="add-circle" size={18} color={COLORS.white} />
+        <Ionicons name="add-circle" size={18} color={colors.white} />
         <Text style={styles.emptyStateButtonText}>Add Transaction</Text>
       </TouchableOpacity>
     </View>

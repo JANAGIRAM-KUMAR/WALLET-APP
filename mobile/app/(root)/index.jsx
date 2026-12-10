@@ -1,38 +1,72 @@
-import { useUser } from "@clerk/clerk-expo";
+import { useAuth, useUser } from "@clerk/clerk-expo";
 import { useFocusEffect, useRouter } from "expo-router";
-import { Text, View, Image, TouchableOpacity, FlatList, RefreshControl } from "react-native";
+import {
+  ActivityIndicator,
+  Text,
+  View,
+  Image,
+  TouchableOpacity,
+  FlatList,
+  RefreshControl,
+} from "react-native";
 import { SignOutButton } from "@/components/SignOutButton";
 import { useTransactions } from "@/hooks/useTransactions.js";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import PageLoader from "../../components/PageLoader";
-import { styles } from "../../assets/styles/home.styles";
-import { COLORS } from "../../constants/colors";
+import { createHomeStyles } from "../../assets/styles/home.styles";
+import { useTheme } from "../../context/ThemeContext";
 import { Ionicons } from "@expo/vector-icons";
 import { BalanceCard } from "../../components/BalanceCard";
 import { TransactionItem } from "../../components/TransactionItem";
 import { NoTransactionsFound } from "../../components/NoTransactionFound";
+import { ThemeToggleButton } from "../../components/ThemeToggleButton";
+import { StatementModal } from "../../components/StatementModal";
 import { confirmAction, triggerHaptic } from "../../lib/utils";
 
 export default function Page() {
   const { user } = useUser();
+  const { getToken } = useAuth();
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createHomeStyles(colors), [colors]);
   const [refreshing, setRefreshing] = useState(false);
+  const [statementVisible, setStatementVisible] = useState(false);
 
-  const { transactions, summary, isLoading, deletingId, error, loadData, deleteTransaction } =
-    useTransactions(user?.id);
+  const {
+    transactions,
+    summary,
+    isLoading,
+    isSyncing,
+    deletingId,
+    error,
+    loadData,
+    deleteTransaction,
+  } = useTransactions();
 
   const onRefresh = async () => {
     setRefreshing(true);
     triggerHaptic("light");
-    await loadData();
+    await loadData({ silent: true });
     setRefreshing(false);
   };
 
   useFocusEffect(
     useCallback(() => {
-      loadData();
+      loadData({ silent: true });
     }, [loadData])
   );
+
+  const handleEdit = (item) => {
+    router.push({
+      pathname: "/create",
+      params: {
+        id: String(item.id),
+        title: item.title,
+        amount: String(item.amount),
+        category: item.category,
+      },
+    });
+  };
 
   const handleDelete = (id) => {
     confirmAction(
@@ -47,7 +81,14 @@ export default function Page() {
     return <PageLoader />;
   }
 
-  const username = user?.emailAddresses?.[0]?.emailAddress?.split("@")?.[0] || "User";
+  const rawMetadataUsername =
+    typeof user?.unsafeMetadata?.username === "string" ? user.unsafeMetadata.username.trim() : "";
+  const username =
+    user?.username ||
+    rawMetadataUsername ||
+    user?.firstName ||
+    user?.emailAddresses?.[0]?.emailAddress?.split("@")?.[0] ||
+    "User";
 
   return (
     <View style={styles.container}>
@@ -68,9 +109,10 @@ export default function Page() {
           </View>
           <View style={styles.headerRight}>
             <TouchableOpacity style={styles.addButton} onPress={() => router.push("/create")}>
-              <Ionicons name="add" size={20} color="#FFF" />
+              <Ionicons name="add" size={20} color={colors.white} />
               <Text style={styles.addButtonText}>Add</Text>
             </TouchableOpacity>
+            <ThemeToggleButton />
             <SignOutButton />
           </View>
         </View>
@@ -79,17 +121,34 @@ export default function Page() {
         {error ? (
           <View style={styles.errorCard}>
             <View style={styles.errorCardLeft}>
-              <Ionicons name="cloud-offline-outline" size={20} color={COLORS.expense} />
+              <Ionicons name="cloud-offline-outline" size={20} color={colors.expense} />
               <Text style={styles.errorCardText}>{error}</Text>
             </View>
-            <TouchableOpacity style={styles.retryButton} onPress={loadData}>
+            <TouchableOpacity style={styles.retryButton} onPress={() => loadData()}>
               <Text style={styles.retryButtonText}>Retry</Text>
             </TouchableOpacity>
           </View>
         ) : null}
 
         <View style={styles.transactionsHeaderContainer}>
-          <Text style={styles.sectionTitle}>Recent Transactions</Text>
+          <View style={styles.sectionTitleRow}>
+            <Text style={styles.sectionTitle}>Recent Transactions</Text>
+            {isSyncing && !refreshing ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : null}
+          </View>
+          <TouchableOpacity
+            style={styles.statementButton}
+            onPress={() => {
+              triggerHaptic("light");
+              setStatementVisible(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Download account statement"
+          >
+            <Ionicons name="document-text-outline" size={15} color={colors.primary} />
+            <Text style={styles.statementButtonText}>Statement</Text>
+          </TouchableOpacity>
         </View>
       </View>
       <FlatList
@@ -100,6 +159,7 @@ export default function Page() {
         renderItem={({ item }) => (
           <TransactionItem
             item={item}
+            onEdit={handleEdit}
             onDelete={handleDelete}
             isDeleting={deletingId === item.id}
           />
@@ -107,6 +167,14 @@ export default function Page() {
         ListEmptyComponent={<NoTransactionsFound />}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      />
+      <StatementModal
+        visible={statementVisible}
+        onClose={() => setStatementVisible(false)}
+        userId={user?.id}
+        getToken={getToken}
+        accountLabel={username}
+        transactions={transactions}
       />
     </View>
   );

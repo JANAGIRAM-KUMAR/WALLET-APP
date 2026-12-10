@@ -3,19 +3,18 @@ import {
   Text,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
   KeyboardAvoidingView,
   ScrollView,
   Platform,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useUser } from "@clerk/clerk-expo";
-import { useState } from "react";
-import { API_URL } from "../../constants/api";
-import { styles } from "../../assets/styles/create.styles";
-import { COLORS } from "../../constants/colors";
+import { useMemo, useState } from "react";
+import { createCreateStyles } from "../../assets/styles/create.styles";
+import { useTheme } from "../../context/ThemeContext";
 import { Ionicons } from "@expo/vector-icons";
-import { showAlert, triggerHaptic } from "../../lib/utils";
+import { useTransactions } from "../../hooks/useTransactions";
+import { confirmAction, showAlert, triggerHaptic } from "../../lib/utils";
 
 const CATEGORIES = [
   { id: "food", name: "Food & Drinks", icon: "fast-food" },
@@ -30,12 +29,26 @@ const CATEGORIES = [
 const CreateScreen = () => {
   const router = useRouter();
   const { user } = useUser();
+  const params = useLocalSearchParams();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createCreateStyles(colors), [colors]);
+  const { createTransaction, updateTransaction, deleteTransaction } = useTransactions();
 
-  const [title, setTitle] = useState("");
-  const [amount, setAmount] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("");
-  const [isExpense, setIsExpense] = useState(true);
-  const [isLoading, setIsLoading] = useState(false);
+  const editId = params?.id ? String(params.id) : null;
+  const isEditMode = Boolean(editId);
+  const initialNumericAmount = params?.amount ? parseFloat(String(params.amount)) : NaN;
+  const hasValidInitialAmount = Number.isFinite(initialNumericAmount) && initialNumericAmount !== 0;
+
+  const [title, setTitle] = useState(params?.title ? String(params.title) : "");
+  const [amount, setAmount] = useState(
+    hasValidInitialAmount ? String(Math.abs(initialNumericAmount)) : ""
+  );
+  const [selectedCategory, setSelectedCategory] = useState(
+    params?.category ? String(params.category) : "Food & Drinks"
+  );
+  const [isExpense, setIsExpense] = useState(
+    hasValidInitialAmount ? initialNumericAmount < 0 : true
+  );
 
   const navigateBack = () => {
     if (router.canGoBack()) {
@@ -53,11 +66,20 @@ const CreateScreen = () => {
     setAmount(sanitized);
   };
 
-  const handleCreate = async () => {
-    if (isLoading) return;
+  const handleTypeSelect = (expenseSelected) => {
+    setIsExpense(expenseSelected);
+    triggerHaptic("light");
+    if (!expenseSelected && selectedCategory === "Food & Drinks") {
+      setSelectedCategory("Income");
+    } else if (expenseSelected && selectedCategory === "Income") {
+      setSelectedCategory("Food & Drinks");
+    }
+  };
+
+  const handleSave = () => {
     if (!user?.id) {
       triggerHaptic("error");
-      showAlert("Error", "You must be signed in to create a transaction");
+      showAlert("Error", "You must be signed in to save a transaction");
       return;
     }
     if (!title.trim()) {
@@ -71,46 +93,48 @@ const CreateScreen = () => {
       showAlert("Error", "Please enter a valid amount");
       return;
     }
+    if (parsedAmount > 99_999_999.99) {
+      triggerHaptic("error");
+      showAlert("Error", "Amount cannot exceed ₹9,99,99,999.99");
+      return;
+    }
     if (!selectedCategory) {
       triggerHaptic("error");
       showAlert("Error", "Please select a category");
       return;
     }
 
-    setIsLoading(true);
-    triggerHaptic("light");
-
-    try {
-      const formattedAmount = isExpense ? -Math.abs(parsedAmount) : Math.abs(parsedAmount);
-
-      const response = await fetch(`${API_URL}/transactions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          user_id: user.id,
-          title: title.trim(),
-          amount: formattedAmount,
-          category: selectedCategory,
-        }),
+    const formattedAmount = isExpense ? -Math.abs(parsedAmount) : Math.abs(parsedAmount);
+    if (isEditMode) {
+      updateTransaction({
+        id: /^\d+$/.test(editId) ? Number(editId) : editId,
+        title: title.trim(),
+        amount: formattedAmount,
+        category: selectedCategory,
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || errorData.error || "Failed to create transaction");
-      }
-
-      triggerHaptic("success");
-      showAlert("Success", "Transaction created successfully");
-      navigateBack();
-    } catch (error) {
-      triggerHaptic("error");
-      showAlert("Error", error.message || "Failed to create transaction");
-      console.error("Error creating transaction:", error);
-    } finally {
-      setIsLoading(false);
+    } else {
+      createTransaction({
+        title: title.trim(),
+        amount: formattedAmount,
+        category: selectedCategory,
+      });
     }
+    triggerHaptic("success");
+    navigateBack();
+  };
+
+  const handleDelete = () => {
+    if (!isEditMode) return;
+    const targetId = /^\d+$/.test(editId) ? Number(editId) : editId;
+    confirmAction(
+      "Delete Transaction",
+      "Are you sure you want to delete this transaction?",
+      "Delete",
+      () => {
+        deleteTransaction(targetId);
+        navigateBack();
+      }
+    );
   };
 
   return (
@@ -120,20 +144,15 @@ const CreateScreen = () => {
     >
       {/* HEADER */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={navigateBack} disabled={isLoading}>
-          <Ionicons name="arrow-back" size={24} color={COLORS.text} />
+        <TouchableOpacity style={styles.backButton} onPress={navigateBack}>
+          <Ionicons name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>New Transaction</Text>
-        <TouchableOpacity
-          style={[styles.saveButtonContainer, isLoading && styles.saveButtonDisabled]}
-          onPress={handleCreate}
-          disabled={isLoading}
-        >
-          {isLoading ? (
-            <ActivityIndicator size="small" color={COLORS.primary} />
-          ) : null}
-          <Text style={styles.saveButton}>{isLoading ? "Saving..." : "Save"}</Text>
-          {!isLoading && <Ionicons name="checkmark" size={18} color={COLORS.primary} />}
+        <Text style={styles.headerTitle}>
+          {isEditMode ? "Edit Transaction" : "New Transaction"}
+        </Text>
+        <TouchableOpacity style={styles.saveButtonContainer} onPress={handleSave}>
+          <Text style={styles.saveButton}>{isEditMode ? "Update" : "Save"}</Text>
+          <Ionicons name="checkmark" size={18} color={colors.primary} />
         </TouchableOpacity>
       </View>
 
@@ -146,16 +165,12 @@ const CreateScreen = () => {
             {/* EXPENSE SELECTOR */}
             <TouchableOpacity
               style={[styles.typeButton, isExpense && styles.typeButtonActive]}
-              disabled={isLoading}
-              onPress={() => {
-                setIsExpense(true);
-                triggerHaptic("light");
-              }}
+              onPress={() => handleTypeSelect(true)}
             >
               <Ionicons
-                name="arrow-down-circle"
+                name="arrow-up-circle"
                 size={22}
-                color={isExpense ? COLORS.white : COLORS.expense}
+                color={isExpense ? colors.white : colors.expense}
                 style={styles.typeIcon}
               />
               <Text style={[styles.typeButtonText, isExpense && styles.typeButtonTextActive]}>
@@ -166,16 +181,12 @@ const CreateScreen = () => {
             {/* INCOME SELECTOR */}
             <TouchableOpacity
               style={[styles.typeButton, !isExpense && styles.typeButtonActive]}
-              disabled={isLoading}
-              onPress={() => {
-                setIsExpense(false);
-                triggerHaptic("light");
-              }}
+              onPress={() => handleTypeSelect(false)}
             >
               <Ionicons
-                name="arrow-up-circle"
+                name="arrow-down-circle"
                 size={22}
-                color={!isExpense ? COLORS.white : COLORS.income}
+                color={!isExpense ? colors.white : colors.income}
                 style={styles.typeIcon}
               />
               <Text style={[styles.typeButtonText, !isExpense && styles.typeButtonTextActive]}>
@@ -186,15 +197,15 @@ const CreateScreen = () => {
 
           {/* AMOUNT CONTAINER */}
           <View style={styles.amountContainer}>
-            <Text style={styles.currencySymbol}>$</Text>
+            <Text style={styles.currencySymbol}>₹</Text>
             <TextInput
               style={styles.amountInput}
               placeholder="0.00"
-              placeholderTextColor={COLORS.textLight}
+              placeholderTextColor={colors.textLight}
               value={amount}
               onChangeText={handleAmountChange}
               keyboardType="decimal-pad"
-              editable={!isLoading}
+              autoFocus={!isEditMode}
             />
           </View>
 
@@ -203,24 +214,24 @@ const CreateScreen = () => {
             <Ionicons
               name="create-outline"
               size={22}
-              color={COLORS.textLight}
+              color={colors.textLight}
               style={styles.inputIcon}
             />
             <TextInput
               style={styles.input}
               placeholder="Transaction Title"
-              placeholderTextColor={COLORS.textLight}
+              placeholderTextColor={colors.textLight}
               value={title}
               onChangeText={setTitle}
               maxLength={100}
               returnKeyType="done"
-              editable={!isLoading}
+              onSubmitEditing={handleSave}
             />
           </View>
 
           {/* CATEGORY */}
           <View style={styles.sectionTitleContainer}>
-            <Ionicons name="pricetag-outline" size={16} color={COLORS.text} />
+            <Ionicons name="pricetag-outline" size={16} color={colors.text} />
             <Text style={styles.sectionTitle}>Category</Text>
           </View>
 
@@ -232,7 +243,6 @@ const CreateScreen = () => {
                   styles.categoryButton,
                   selectedCategory === category.name && styles.categoryButtonActive,
                 ]}
-                disabled={isLoading}
                 onPress={() => {
                   setSelectedCategory(category.name);
                   triggerHaptic("light");
@@ -241,7 +251,7 @@ const CreateScreen = () => {
                 <Ionicons
                   name={category.icon}
                   size={20}
-                  color={selectedCategory === category.name ? COLORS.white : COLORS.text}
+                  color={selectedCategory === category.name ? colors.white : colors.text}
                   style={styles.categoryIcon}
                 />
                 <Text
@@ -256,6 +266,13 @@ const CreateScreen = () => {
             ))}
           </View>
         </View>
+
+        {isEditMode ? (
+          <TouchableOpacity style={styles.deleteTransactionButton} onPress={handleDelete}>
+            <Ionicons name="trash-outline" size={18} color={colors.expense} />
+            <Text style={styles.deleteTransactionButtonText}>Delete Transaction</Text>
+          </TouchableOpacity>
+        ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );

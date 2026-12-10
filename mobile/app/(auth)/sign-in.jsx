@@ -9,9 +9,9 @@ import {
   View,
 } from "react-native";
 import { Image } from "expo-image";
-import React, { useRef, useState } from "react";
-import { styles } from "../../assets/styles/auth.styles";
-import { COLORS } from "@/constants/colors.js";
+import React, { useMemo, useRef, useState } from "react";
+import { createAuthStyles } from "../../assets/styles/auth.styles";
+import { useTheme } from "@/context/ThemeContext";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { AuthButton, AuthInput } from "@/components/AuthPrimitives";
 import { getClerkErrorMessage, isValidEmail, triggerHaptic } from "@/lib/utils";
@@ -19,6 +19,8 @@ import { getClerkErrorMessage, isValidEmail, triggerHaptic } from "@/lib/utils";
 export default function Page() {
   const { signIn, setActive, isLoaded } = useSignIn();
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createAuthStyles(colors), [colors]);
   const passwordRef = useRef(null);
 
   const [emailAddress, setEmailAddress] = useState("");
@@ -95,7 +97,7 @@ export default function Page() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: COLORS.background }}
+      style={{ flex: 1, backgroundColor: colors.background }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView

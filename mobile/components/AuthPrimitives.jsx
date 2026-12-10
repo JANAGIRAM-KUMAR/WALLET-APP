@@ -1,4 +1,4 @@
-import React, { forwardRef, useRef, useState } from "react";
+import React, { forwardRef, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -8,8 +8,8 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { styles } from "../assets/styles/auth.styles";
-import { COLORS } from "../constants/colors";
+import { createAuthStyles } from "../assets/styles/auth.styles";
+import { useTheme } from "../context/ThemeContext";
 
 /**
  * Primary auth action button with instant loading feedback and disabled state.
@@ -22,6 +22,8 @@ export const AuthButton = ({
   onPress,
   style,
 }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createAuthStyles(colors), [colors]);
   const isDisabled = loading || disabled;
 
   return (
@@ -33,7 +35,7 @@ export const AuthButton = ({
     >
       {loading ? (
         <View style={styles.buttonLoadingContent}>
-          <ActivityIndicator size="small" color={COLORS.white} />
+          <ActivityIndicator size="small" color={colors.white} />
           <Text style={styles.buttonText}>{loadingTitle || title}</Text>
         </View>
       ) : (
@@ -48,6 +50,8 @@ export const AuthButton = ({
  */
 export const AuthInput = forwardRef(
   ({ iconName, hasError = false, isPassword = false, style, ...textInputProps }, ref) => {
+    const { colors } = useTheme();
+    const styles = useMemo(() => createAuthStyles(colors), [colors]);
     const [isFocused, setIsFocused] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
 
@@ -64,14 +68,14 @@ export const AuthInput = forwardRef(
           <Ionicons
             name={iconName}
             size={20}
-            color={hasError ? COLORS.expense : isFocused ? COLORS.primary : COLORS.textLight}
+            color={hasError ? colors.expense : isFocused ? colors.primary : colors.textLight}
             style={styles.inputIcon}
           />
         ) : null}
         <TextInput
           ref={ref}
           style={styles.inputField}
-          placeholderTextColor={COLORS.textLight}
+          placeholderTextColor={colors.textLight}
           secureTextEntry={isPassword && !showPassword}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
@@ -86,7 +90,7 @@ export const AuthInput = forwardRef(
             <Ionicons
               name={showPassword ? "eye-off-outline" : "eye-outline"}
               size={20}
-              color={COLORS.textLight}
+              color={colors.textLight}
             />
           </TouchableOpacity>
         ) : null}
@@ -103,6 +107,8 @@ const OTP_LENGTH = 6;
  * 6-digit segmented OTP input backed by an accessible numeric/one-time-code TextInput.
  */
 export const OtpCodeInput = ({ value, onChangeText, onComplete, hasError = false, editable = true }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createAuthStyles(colors), [colors]);
   const inputRef = useRef(null);
   const [isFocused, setIsFocused] = useState(false);
   const digits = value.replace(/\D/g, "").slice(0, OTP_LENGTH);

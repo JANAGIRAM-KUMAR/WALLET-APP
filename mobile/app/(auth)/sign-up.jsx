@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -11,8 +11,8 @@ import {
 import { useSignUp } from "@clerk/clerk-expo";
 import { Link, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { styles } from "../../assets/styles/auth.styles";
-import { COLORS } from "@/constants/colors.js";
+import { createAuthStyles } from "../../assets/styles/auth.styles";
+import { useTheme } from "@/context/ThemeContext";
 import { Image } from "expo-image";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { AuthButton, AuthInput, OtpCodeInput } from "@/components/AuthPrimitives";
@@ -20,14 +20,31 @@ import { getClerkErrorMessage, isValidEmail, triggerHaptic } from "@/lib/utils";
 
 const RESEND_COOLDOWN_SECONDS = 30;
 const MIN_PASSWORD_LENGTH = 8;
+const MIN_USERNAME_LENGTH = 3;
+
+function isUsernameUnsupportedError(err) {
+  const first = err?.errors?.[0];
+  if (!first) return false;
+  return (
+    first.code === "form_param_unknown" &&
+    (first.meta?.paramName === "username" ||
+      String(first.message || "").toLowerCase().includes("username"))
+  );
+}
 
 export default function SignUpScreen() {
   const { isLoaded, signUp, setActive } = useSignUp();
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createAuthStyles(colors), [colors]);
+  const emailRef = useRef(null);
   const passwordRef = useRef(null);
+  const confirmPasswordRef = useRef(null);
 
+  const [username, setUsername] = useState("");
   const [emailAddress, setEmailAddress] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [pendingVerification, setPendingVerification] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -43,26 +60,51 @@ export default function SignUpScreen() {
     return () => clearTimeout(timer);
   }, [resendCooldown]);
 
-  const handleEmailChange = (value) => {
-    setEmailAddress(value);
-    if (error || fieldError === "email") {
+  const clearFieldError = (field) => {
+    if (error || fieldError === field) {
       setError("");
       setFieldError("");
     }
   };
 
+  const handleUsernameChange = (value) => {
+    setUsername(value);
+    clearFieldError("username");
+  };
+
+  const handleEmailChange = (value) => {
+    setEmailAddress(value);
+    clearFieldError("email");
+  };
+
   const handlePasswordChange = (value) => {
     setPassword(value);
-    if (error || fieldError === "password") {
-      setError("");
-      setFieldError("");
-    }
+    clearFieldError("password");
+  };
+
+  const handleConfirmPasswordChange = (value) => {
+    setConfirmPassword(value);
+    clearFieldError("confirmPassword");
   };
 
   const onSignUpPress = async () => {
     if (!isLoaded || isSubmitting) return;
 
+    const trimmedUsername = username.trim();
     const trimmedEmail = emailAddress.trim();
+
+    if (trimmedUsername.length < MIN_USERNAME_LENGTH) {
+      setFieldError("username");
+      setError(`Username must be at least ${MIN_USERNAME_LENGTH} characters long.`);
+      triggerHaptic("error");
+      return;
+    }
+    if (!/^[a-zA-Z0-9_.-]+$/.test(trimmedUsername)) {
+      setFieldError("username");
+      setError("Username may only contain letters, numbers, '.', '-', or '_'.");
+      triggerHaptic("error");
+      return;
+    }
     if (!trimmedEmail) {
       setFieldError("email");
       setError("Please enter your email address.");
@@ -81,6 +123,12 @@ export default function SignUpScreen() {
       triggerHaptic("error");
       return;
     }
+    if (password !== confirmPassword) {
+      setFieldError("confirmPassword");
+      setError("Passwords do not match.");
+      triggerHaptic("error");
+      return;
+    }
 
     setError("");
     setInfoMessage("");
@@ -89,10 +137,24 @@ export default function SignUpScreen() {
     triggerHaptic("light");
 
     try {
-      await signUp.create({
-        emailAddress: trimmedEmail,
-        password,
-      });
+      try {
+        await signUp.create({
+          username: trimmedUsername,
+          emailAddress: trimmedEmail,
+          password,
+          unsafeMetadata: { username: trimmedUsername },
+        });
+      } catch (primaryErr) {
+        // Fallback if username attribute is disabled in the Clerk Dashboard
+        if (!isUsernameUnsupportedError(primaryErr)) {
+          throw primaryErr;
+        }
+        await signUp.create({
+          emailAddress: trimmedEmail,
+          password,
+          unsafeMetadata: { username: trimmedUsername },
+        });
+      }
 
       await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
       triggerHaptic("success");
@@ -176,7 +238,7 @@ export default function SignUpScreen() {
   if (pendingVerification) {
     return (
       <KeyboardAvoidingView
-        style={{ flex: 1, backgroundColor: COLORS.background }}
+        style={{ flex: 1, backgroundColor: colors.background }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView
@@ -185,7 +247,7 @@ export default function SignUpScreen() {
         >
           <View style={styles.verificationContainer}>
             <View style={styles.verificationBadge}>
-              <Ionicons name="mail-open-outline" size={32} color={COLORS.primary} />
+              <Ionicons name="mail-open-outline" size={32} color={colors.primary} />
             </View>
             <Text style={styles.verificationTitle}>Verify your email</Text>
             <Text style={styles.verificationSubtitle}>
@@ -223,7 +285,7 @@ export default function SignUpScreen() {
             <View style={styles.resendRow}>
               <Text style={styles.footerText}>Didn&apos;t receive the code?</Text>
               {isResending ? (
-                <ActivityIndicator size="small" color={COLORS.primary} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : resendCooldown > 0 ? (
                 <Text style={styles.secondaryActionText}>Resend in {resendCooldown}s</Text>
               ) : (
@@ -238,7 +300,7 @@ export default function SignUpScreen() {
               onPress={onResetVerification}
               disabled={isSubmitting || isResending}
             >
-              <Ionicons name="arrow-back" size={16} color={COLORS.textLight} />
+              <Ionicons name="arrow-back" size={16} color={colors.textLight} />
               <Text style={styles.secondaryActionText}>Use a different email</Text>
             </TouchableOpacity>
           </View>
@@ -249,7 +311,7 @@ export default function SignUpScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: COLORS.background }}
+      style={{ flex: 1, backgroundColor: colors.background }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView
@@ -268,6 +330,22 @@ export default function SignUpScreen() {
           <ErrorBanner message={error} onDismiss={() => setError("")} />
 
           <AuthInput
+            iconName="person-outline"
+            autoCapitalize="none"
+            autoCorrect={false}
+            textContentType="username"
+            autoComplete="username"
+            returnKeyType="next"
+            editable={!isSubmitting}
+            hasError={fieldError === "username"}
+            value={username}
+            placeholder="Choose username"
+            onChangeText={handleUsernameChange}
+            onSubmitEditing={() => emailRef.current?.focus()}
+          />
+
+          <AuthInput
+            ref={emailRef}
             iconName="mail-outline"
             autoCapitalize="none"
             autoCorrect={false}
@@ -289,12 +367,27 @@ export default function SignUpScreen() {
             isPassword
             textContentType="newPassword"
             autoComplete="password-new"
-            returnKeyType="go"
+            returnKeyType="next"
             editable={!isSubmitting}
             hasError={fieldError === "password"}
             value={password}
             placeholder="Create password"
             onChangeText={handlePasswordChange}
+            onSubmitEditing={() => confirmPasswordRef.current?.focus()}
+          />
+
+          <AuthInput
+            ref={confirmPasswordRef}
+            iconName="shield-checkmark-outline"
+            isPassword
+            textContentType="newPassword"
+            autoComplete="password-new"
+            returnKeyType="go"
+            editable={!isSubmitting}
+            hasError={fieldError === "confirmPassword"}
+            value={confirmPassword}
+            placeholder="Confirm password"
+            onChangeText={handleConfirmPasswordChange}
             onSubmitEditing={onSignUpPress}
           />
           <Text style={styles.helperHint}>Must be at least {MIN_PASSWORD_LENGTH} characters</Text>

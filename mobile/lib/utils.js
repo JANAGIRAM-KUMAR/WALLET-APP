@@ -27,15 +27,15 @@ export function isValidEmail(email) {
 }
 
 /**
- * Format an ISO or SQL date string into a readable US date.
+ * Format an ISO or SQL date string into a readable date.
  */
 export function formatDate(dateString) {
   if (!dateString) return "";
   const date = new Date(dateString);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("en-US", {
+  return date.toLocaleDateString("en-IN", {
     year: "numeric",
-    month: "long",
+    month: "short",
     day: "numeric",
   });
 }
@@ -46,6 +46,26 @@ export function formatDate(dateString) {
 export function parseSafeAmount(value) {
   const num = typeof value === "number" ? value : parseFloat(value);
   return Number.isFinite(num) ? num : 0;
+}
+
+/**
+ * Format a numeric value as Indian Rupees (INR) with en-IN grouping (e.g. ₹1,25,000.00).
+ */
+export function formatINR(value, { showSign = false } = {}) {
+  const num = parseSafeAmount(value);
+  const abs = Math.abs(num);
+  let formatted;
+  try {
+    formatted = abs.toLocaleString("en-IN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  } catch {
+    formatted = abs.toFixed(2);
+  }
+  if (num < 0) return `-₹${formatted}`;
+  if (showSign && num > 0) return `+₹${formatted}`;
+  return `₹${formatted}`;
 }
 
 /**
@@ -83,6 +103,8 @@ const DEFAULT_CLERK_MESSAGES = {
   form_identifier_exists: "Email already in use. Please try signing in.",
   form_password_length_too_short: "Password must be at least 8 characters long.",
   form_password_pwned: "Please choose a stronger, less common password.",
+  form_username_invalid_length: "Username must be between 3 and 64 characters.",
+  form_username_invalid_character: "Username can only contain letters, numbers, '-' and '_'.",
   form_code_incorrect: "Incorrect verification code. Please check and try again.",
   verification_expired: "Verification code expired. Please request a new code.",
   verification_failed: "Too many incorrect attempts. Please request a new code.",
@@ -95,6 +117,10 @@ const DEFAULT_CLERK_MESSAGES = {
 export function getClerkErrorMessage(err, codeMessages = {}) {
   const firstError = err?.errors?.[0];
   const code = firstError?.code;
+  const paramName = firstError?.meta?.paramName;
+  if (code === "form_identifier_exists" && paramName === "username") {
+    return "That username is already taken. Please choose another.";
+  }
   if (code && codeMessages[code]) {
     return codeMessages[code];
   }

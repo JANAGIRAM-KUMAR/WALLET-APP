@@ -1,62 +1,51 @@
 // constants/colors.js
-const coffeeTheme = {
-  primary: "#8B593E",
-  background: "#FFF8F3",
-  text: "#4A3428",
-  border: "#E5D3B7",
+
+const darkTheme = {
+  name: "Dark",
+  isDark: true,
+  primary: "#6366F1",
+  background: "#0B0E1A",
+  text: "#F8FAFC",
+  border: "#252E4A",
   white: "#FFFFFF",
-  textLight: "#9A8478",
-  expense: "#E74C3C",
-  income: "#2ECC71",
-  card: "#FFFFFF",
+  surface: "#1B2238",
+  surfaceMuted: "#1E2642",
+  textLight: "#8B97B8",
+  expense: "#FB7185",
+  income: "#34D399",
+  card: "#14192B",
   shadow: "#000000",
+  dangerBg: "#2D1622",
+  dangerBorder: "#7F293F",
+  successBg: "#112D28",
 };
 
-const forestTheme = {
-  primary: "#2E7D32",
-  background: "#E8F5E9",
-  text: "#1B5E20",
-  border: "#C8E6C9",
+const lightTheme = {
+  name: "Light",
+  isDark: false,
+  primary: "#4F46E5",
+  background: "#F4F6FB",
+  text: "#0F172A",
+  border: "#E2E8F0",
   white: "#FFFFFF",
-  textLight: "#66BB6A",
-  expense: "#C62828",
-  income: "#388E3C",
+  surface: "#FFFFFF",
+  surfaceMuted: "#EEF2FF",
+  textLight: "#64748B",
+  expense: "#E11D48",
+  income: "#059669",
   card: "#FFFFFF",
-  shadow: "#000000",
-};
-
-const purpleTheme = {
-  primary: "#6A1B9A",
-  background: "#F3E5F5",
-  text: "#4A148C",
-  border: "#D1C4E9",
-  white: "#FFFFFF",
-  textLight: "#BA68C8",
-  expense: "#D32F2F",
-  income: "#388E3C",
-  card: "#FFFFFF",
-  shadow: "#000000",
-};
-
-const oceanTheme = {
-  primary: "#0277BD",
-  background: "#E1F5FE",
-  text: "#01579B",
-  border: "#B3E5FC",
-  white: "#FFFFFF",
-  textLight: "#4FC3F7",
-  expense: "#EF5350",
-  income: "#26A69A",
-  card: "#FFFFFF",
-  shadow: "#000000",
+  shadow: "#0F172A",
+  dangerBg: "#FFF1F2",
+  dangerBorder: "#FECDD3",
+  successBg: "#ECFDF5",
 };
 
 export const THEMES = {
-  coffee: coffeeTheme,
-  forest: forestTheme,
-  purple: purpleTheme,
-  ocean: oceanTheme,
+  dark: darkTheme,
+  light: lightTheme,
 };
 
-// 👇 change this to switch theme
-export const COLORS = THEMES.ocean;
+export const DEFAULT_THEME_KEY = "dark";
+
+// Active default palette (Midnight Indigo dark fintech theme)
+export const COLORS = THEMES[DEFAULT_THEME_KEY];
