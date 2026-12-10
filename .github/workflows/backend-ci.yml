@@ -47,6 +47,8 @@ jobs:
           node --check src/routes/transactionsRoute.js
           node --check src/controllers/transactionController.js
           node --check src/middleware/rateLimiter.js
+          node --check src/middleware/requireAuth.js
+          node --check src/utils/clerkAuth.js
           node --check src/utils/transactionValidation.js
           node --check src/config/db.js
           node --check src/config/cron.js
